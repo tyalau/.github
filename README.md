@@ -12,6 +12,9 @@ This repository serves as the **Central Command Center** for my GitHub account. 
 | [`.github/workflows/triage.yml`](./.github/workflows/triage.yml) | Reusable workflow that applies the labels and assigns the PR to its author |
 | [`.github/workflows/validate-changeset.yml`](./.github/workflows/validate-changeset.yml) | Reusable workflow that checks the format of changeset files |
 | [`.github/actions/setup`](./.github/actions/setup/action.yml) | Composite action that sets up pnpm and Node.js and installs dependencies |
+| [`.github/workflows/claude.yml`](./.github/workflows/claude.yml) | Reusable workflow for `@claude` comments on PRs (read-only) |
+| [`.github/workflows/dependabot-triage.yml`](./.github/workflows/dependabot-triage.yml) | Reusable workflow that triages each new Dependabot PR with Claude |
+| [`.github/workflows/sync-claude.yml`](./.github/workflows/sync-claude.yml) | Reusable workflow that opens a PR when `claude/` changed |
 | [`claude/rules`](./claude/rules) | Generic Claude Code rules, pulled into each repo's `.claude/rules` |
 | [`claude/skills`](./claude/skills) | Generic Claude Code skills (`changeset`, `dependabot-triage`), pulled into each repo's `.claude/skills` |
 
@@ -114,6 +117,75 @@ steps:
     with:
       node-version: "26"
 ```
+
+### Claude workflows
+
+These need `CLAUDE_CODE_OAUTH_TOKEN` in the caller's Actions secrets (and in its Dependabot secrets for `dependabot-triage`) and the Claude GitHub App installed on the caller. `claude-code-action` checks that the caller's workflow file exists on the default branch, so a PR that edits a caller is not reviewed. A thin caller of a reusable workflow passes that check. A sync PR opened with `GITHUB_TOKEN` has its `pull_request` runs held as `action_required` until someone approves them.
+
+`claude.yml` answers `@claude ...` comments on PRs, read-only. `@claude triage this` on a Dependabot PR uses the `dependabot-triage` skill:
+
+```yaml
+name: Claude
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  claude:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+      id-token: write
+    uses: tyalau/.github/.github/workflows/claude.yml@main
+    secrets: inherit
+```
+
+`dependabot-triage.yml` comments a triage report on each new Dependabot PR:
+
+```yaml
+name: Dependabot Triage
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+jobs:
+  triage:
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      actions: read
+      id-token: write
+    uses: tyalau/.github/.github/workflows/dependabot-triage.yml@main
+    secrets: inherit
+```
+
+`sync-claude.yml` copies `claude/rules` and `claude/skills` into the caller's `.claude/` and opens one PR (`chore/sync-claude`) when anything changed. It deletes synced files that no longer exist here (files with the "Synced from" note) and leaves the repo's own files alone. It needs no secret. A PR opened with the built-in token does not start CI, so pass `ci-workflow` to dispatch the caller's CI on the sync branch. The caller's CI needs a `workflow_dispatch` trigger for that:
+
+```yaml
+name: Sync Claude files
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: tyalau/.github/.github/workflows/sync-claude.yml@main
+    with:
+      ci-workflow: ci.yml
+```
+
+The repo must allow Actions to create pull requests (Settings, Actions, General). `source-ref` (default `main`) and `branch` (default `chore/sync-claude`) are optional inputs.
 
 ### Shared Claude files
 
