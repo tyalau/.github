@@ -7,6 +7,7 @@ This repository serves as the **Central Command Center** for my GitHub account. 
 | File | Purpose |
 | --- | --- |
 | [`.github/labeler.yml`](./.github/labeler.yml) | Label rules for Pull Requests |
+| [`.github/pull_request_template.md`](./.github/pull_request_template.md) | Default pull request template, used by repos that do not have their own |
 | [`.github/workflows/labeler.yml`](./.github/workflows/labeler.yml) | Reusable workflow that applies those labels |
 | [`.github/workflows/triage.yml`](./.github/workflows/triage.yml) | Reusable workflow that applies the labels and assigns the PR to its author |
 | [`.github/workflows/validate-changeset.yml`](./.github/workflows/validate-changeset.yml) | Reusable workflow that checks the format of changeset files |
