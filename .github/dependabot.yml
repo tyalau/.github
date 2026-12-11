@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    # "/" covers .github/workflows; composite actions need their own directory
+    directories:
+      - "/"
+      - "/.github/actions/setup"
+    schedule:
+      interval: "quarterly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "dev ops"

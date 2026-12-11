@@ -1,0 +1,49 @@
+name: Pull Request Triage
+
+on:
+  workflow_call:
+    inputs:
+      configuration-path:
+        description: Labeler config in the calling repo. Defaults to the shared config in tyalau/.github.
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  labeler:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout caller repository
+        if: inputs.configuration-path != ''
+        uses: actions/checkout@v7
+
+      - name: Checkout shared config
+        if: inputs.configuration-path == ''
+        uses: actions/checkout@v7
+        with:
+          repository: tyalau/.github
+          path: .central-config
+
+      - name: Apply labels
+        uses: actions/labeler@v7
+        with:
+          configuration-path: ${{ inputs.configuration-path || '.central-config/.github/labeler.yml' }}
+          sync-labels: true
+
+  assign:
+    # Bots cannot be assignees
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Assign the PR to its author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: gh pr edit "$PR_NUMBER" --add-assignee "$AUTHOR"
