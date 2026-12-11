@@ -1,0 +1,106 @@
+name: Sync Claude files
+
+# Reusable workflow. Runs only when another repo calls it (workflow_call).
+# Copies claude/rules and claude/skills from this repo into the caller's .claude/ folder and
+# opens (or updates) one pull request when anything changed. Run it from a weekly `schedule`
+# and `workflow_dispatch` in the caller. Needs no secret.
+#
+# A PR opened with the built-in token does not start the caller's CI. Pass `ci-workflow` to
+# dispatch that workflow on the sync branch so the required checks report on the PR.
+on:
+  workflow_call:
+    inputs:
+      source-ref:
+        description: Branch or tag of tyalau/.github to copy from. Use a branch to test a change.
+        type: string
+        required: false
+        default: main
+      branch:
+        description: Branch the sync commit is pushed to (reset on every run).
+        type: string
+        required: false
+        default: chore/sync-claude
+      ci-workflow:
+        description: Workflow file in the caller to dispatch on the sync branch, for example ci.yml. Empty to skip.
+        type: string
+        required: false
+        default: ""
+
+concurrency:
+  group: ${{ github.workflow }}-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      # Dispatch the caller's CI on the sync branch
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ inputs.branch }}
+      CI_WORKFLOW: ${{ inputs.ci-workflow }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v7
+
+      - name: Checkout shared files
+        uses: actions/checkout@v7
+        with:
+          repository: tyalau/.github
+          ref: ${{ inputs.source-ref }}
+          path: .sync-source
+
+      - name: Copy shared files
+        run: |
+          set -euo pipefail
+          marker="Synced from tyalau/.github"
+          mkdir -p .claude/rules .claude/skills
+
+          # Drop synced files that were deleted from the source. Files without the marker are the repo's own.
+          while IFS= read -r file; do
+            relative="${file#.claude/}"
+            if grep -q "$marker" "$file" && [ ! -f ".sync-source/claude/$relative" ]; then
+              echo "Removing $file (deleted from the source)"
+              rm "$file"
+            fi
+          done < <(find .claude/rules .claude/skills -type f -name '*.md')
+
+          cp -R .sync-source/claude/rules/. .claude/rules/
+          cp -R .sync-source/claude/skills/. .claude/skills/
+          echo "SOURCE_SHA=$(git -C .sync-source rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          rm -rf .sync-source
+
+      - name: Open or update the sync PR
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain .claude)" ]; then
+            echo "Already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add .claude
+          git commit -m "chore: sync Claude rules and skills"
+          git push --force origin "$BRANCH"
+
+          existing="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$existing" ]; then
+            gh pr create --base "$DEFAULT_BRANCH" --head "$BRANCH" \
+              --title "chore: sync Claude rules and skills" \
+              --body "Sync \`.claude/rules\` and \`.claude/skills\` from tyalau/.github (\`$SOURCE_SHA\`). Do not edit these files here; change them in tyalau/.github."
+          else
+            echo "Updated PR #$existing"
+          fi
+
+          if [ -n "$CI_WORKFLOW" ]; then
+            gh workflow run "$CI_WORKFLOW" --ref "$BRANCH"
+          fi

@@ -1,0 +1,46 @@
+name: Claude
+
+# Reusable workflow. Runs only when another repo calls it (workflow_call).
+# The caller triggers it on `issue_comment` (created). Comment `@claude ...` on a PR to ask
+# something read-only, or `@claude triage this` on a Dependabot PR (uses the dependabot-triage skill).
+# Works on Dependabot PRs without Dependabot secrets, because a comment triggers it.
+# The action only runs for users with write access to the repo.
+on:
+  workflow_call:
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    name: Claude
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.issue.pull_request && contains(github.event.comment.body, '@claude')
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      # Read CI results on the PR
+      actions: read
+      # The action exchanges the OIDC token for the Claude GitHub App token that posts comments
+      id-token: write
+
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --max-turns 15
+            --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh api:*)"
+            --append-system-prompt "You are read-only: never push, merge, approve or edit files. To triage a Dependabot PR, use the dependabot-triage skill."
