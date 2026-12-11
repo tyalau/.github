@@ -1,0 +1,13 @@
+name: Pull Request Triage
+
+on:
+  pull_request:
+
+jobs:
+  triage:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/triage.yml
+    with:
+      configuration-path: .github/labeler.yml

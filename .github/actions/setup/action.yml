@@ -1,0 +1,25 @@
+name: Setup
+description: Set up pnpm and Node.js, then install dependencies. Check out the repository first.
+
+inputs:
+  node-version:
+    description: Node.js version to install
+    required: false
+    default: "26"
+
+runs:
+  using: composite
+  steps:
+    # Reads the pnpm version from `packageManager` in the caller's package.json
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v6
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm i --frozen-lockfile
