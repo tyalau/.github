@@ -12,6 +12,8 @@ This repository serves as the **Central Command Center** for my GitHub account. 
 | [`.github/workflows/triage.yml`](./.github/workflows/triage.yml) | Reusable workflow that applies the labels and assigns the PR to its author |
 | [`.github/workflows/validate-changeset.yml`](./.github/workflows/validate-changeset.yml) | Reusable workflow that checks the format of changeset files |
 | [`.github/actions/setup`](./.github/actions/setup/action.yml) | Composite action that sets up pnpm and Node.js and installs dependencies |
+| [`claude/rules`](./claude/rules) | Generic Claude Code rules, pulled into each repo's `.claude/rules` |
+| [`claude/skills`](./claude/skills) | Generic Claude Code skills (`changeset`, `dependabot-triage`), pulled into each repo's `.claude/skills` |
 
 ## 🏷️ Global Labeling Logic
 
@@ -112,6 +114,28 @@ steps:
     with:
       node-version: "26"
 ```
+
+### Shared Claude files
+
+`claude/rules` and `claude/skills` are the shared Claude Code rules and skills. A repo copies them into its own `.claude/` folder, because Claude and the review workflows only read files in the checked-out repo. Nothing is symlinked or fetched at run time.
+
+| Folder | Contents |
+| --- | --- |
+| `claude/rules` | Path-scoped rules: `typescript`, `react-components`, `accessibility`, `testing`, `dependencies`, `security` |
+| `claude/skills` | `changeset` and `dependabot-triage` |
+
+Sync them from the consuming repo and commit the result:
+
+```bash
+pnpm dlx degit tyalau/.github/claude/rules .claude/rules --force
+pnpm dlx degit tyalau/.github/claude/skills .claude/skills --force
+```
+
+A convenient place is a `sync:claude` script in `package.json`. Add `#branch-name` after the path (for example `tyalau/.github/claude/rules#feat/my-change`) to try a branch before it is merged.
+
+- Synced files are overwritten on every sync and start with a "Synced from" comment, so change them here, not in the consuming repo.
+- A repo keeps its own rules and skills under other file names (for example a Tailwind `styling.md`), which a sync does not touch.
+- The rules and skills are generic on purpose. Repo-specific facts (key files, commands, the changeset policy) belong in that repo's `CLAUDE.md`, which the skills point to.
 
 ## 🧪 Testing a change
 

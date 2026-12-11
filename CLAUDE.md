@@ -11,6 +11,10 @@ Other repos reference these files as `tyalau/.github/<path>@main`, so a merged c
 - **Permissions are set by the caller.** A reusable workflow cannot exceed the permissions its caller grants, so document the permissions a caller must set (see the README snippets) and keep job-level `permissions` as small as possible.
 - **Nothing here may need a secret** unless the README says callers must pass it. Do not add repo secrets to this repo.
 
+## Shared Claude files
+
+`claude/rules` and `claude/skills` are copied into other repos with `degit` (see the README), so treat them like the workflows: keep them generic, with no repo-specific paths or package names, and do not rename or delete a file without checking the repos that sync it. A sync overwrites same-named files, and the consuming repo's `CLAUDE.md` holds the repo-specific facts the rules and skills refer to. Test a change from a consumer with `degit ...#<branch>` before merging.
+
 ## Testing a change
 
 Actions cannot run these workflows from here alone. Push the branch, point a caller on a draft PR at `@<branch>`, and check its run, as described in the README ("Testing a change"). Do this before merging any change to `triage.yml`, `validate-changeset.yml` or `.github/actions/setup`. `lint.yml` (actionlint) only catches syntax and expression mistakes.
