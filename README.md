@@ -193,7 +193,7 @@ The repo must allow Actions to create pull requests (Settings, Actions, General)
 
 | Folder | Contents |
 | --- | --- |
-| `claude/rules` | Path-scoped rules: `typescript`, `react-components`, `accessibility`, `testing`, `dependencies`, `security` |
+| `claude/rules` | Path-scoped rules: `typescript`, `react-components`, `accessibility`, `testing`, `dependencies`, `security`, `comments` |
 | `claude/skills` | `changeset` and `dependabot-triage` |
 
 Sync them from the consuming repo and commit the result:
