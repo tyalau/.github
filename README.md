@@ -8,8 +8,7 @@ This repository serves as the **Central Command Center** for my GitHub account. 
 | --- | --- |
 | [`.github/labeler.yml`](./.github/labeler.yml) | Label rules for Pull Requests |
 | [`.github/pull_request_template.md`](./.github/pull_request_template.md) | Default pull request template, used by repos that do not have their own |
-| [`.github/workflows/labeler.yml`](./.github/workflows/labeler.yml) | Reusable workflow that applies those labels |
-| [`.github/workflows/triage.yml`](./.github/workflows/triage.yml) | Reusable workflow that applies the labels and assigns the PR to its author |
+| [`.github/workflows/triage.yml`](./.github/workflows/triage.yml) | Reusable workflow that applies those labels and assigns the PR to its author |
 | [`.github/workflows/validate-changeset.yml`](./.github/workflows/validate-changeset.yml) | Reusable workflow that checks the format of changeset files |
 | [`.github/actions/setup`](./.github/actions/setup/action.yml) | Composite action that sets up pnpm and Node.js and installs dependencies |
 | [`.github/workflows/claude.yml`](./.github/workflows/claude.yml) | Reusable workflow for `@claude` comments on PRs (read-only) |
@@ -34,45 +33,7 @@ The labeler config defines how Pull Requests are categorized:
 
 ## 🚀 Use in New Projects
 
-Call the reusable workflow from `.github/workflows/labeler.yml` in your project:
-
-```yaml
-name: Pull Request Labeler
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
-jobs:
-  labeler:
-    permissions:
-      contents: read
-      pull-requests: write
-    uses: tyalau/.github/.github/workflows/labeler.yml@main
-```
-
-The caller must grant `contents: read` and `pull-requests: write`, since a reusable workflow cannot exceed the permissions of its caller.
-
-### Using a project-specific config
-
-By default the shared [`labeler.yml`](./.github/labeler.yml) is used. To use a config from the calling repository instead, pass `configuration-path`:
-
-```yaml
-jobs:
-  labeler:
-    permissions:
-      contents: read
-      pull-requests: write
-    uses: tyalau/.github/.github/workflows/labeler.yml@main
-    with:
-      configuration-path: .github/labeler.yml
-```
-
-## 🧰 Other shared workflows and actions
-
-### Triage (labels and assignee)
-
-`triage.yml` runs the labeler and assigns the PR to its author (bots are skipped). It takes the same optional `configuration-path` input as the labeler:
+Call the reusable workflow from `.github/workflows/triage.yml` in your project. It applies the labels and assigns the PR to its author (bots are skipped):
 
 ```yaml
 name: Pull Request Triage
@@ -87,6 +48,25 @@ jobs:
       pull-requests: write
     uses: tyalau/.github/.github/workflows/triage.yml@main
 ```
+
+The caller must grant `contents: read` and `pull-requests: write`, since a reusable workflow cannot exceed the permissions of its caller.
+
+### Using a project-specific config
+
+By default the shared [`labeler.yml`](./.github/labeler.yml) is used. To use a config from the calling repository instead, pass `configuration-path`:
+
+```yaml
+jobs:
+  triage:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: tyalau/.github/.github/workflows/triage.yml@main
+    with:
+      configuration-path: .github/labeler.yml
+```
+
+## 🧰 Other shared workflows and actions
 
 ### Validate changesets
 
